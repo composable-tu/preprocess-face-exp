@@ -16,8 +16,8 @@ import os
 from pathlib import Path
 
 import cv2
-import mediapipe as mp
-import numpy as np
+import mediapipe
+import numpy
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
@@ -35,7 +35,7 @@ class FaceAligner:
         if img is None: return None
         h, w = img.shape[:2]
 
-        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+        mp_image = mediapipe.Image(image_format=mediapipe.ImageFormat.SRGB, data=cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
         detection_result = self.detector.detect(mp_image)
 
         if not detection_result.detections:
@@ -45,21 +45,31 @@ class FaceAligner:
         detection = detection_result.detections[0]
         keypoints = detection.keypoints
 
-        src_pts = np.array([[keypoints[0].x * w, keypoints[0].y * h], [keypoints[1].x * w, keypoints[1].y * h]],
-                           dtype=np.float32)
+        src_pts = numpy.array([[keypoints[0].x * w, keypoints[0].y * h],  # 右眼
+                               [keypoints[1].x * w, keypoints[1].y * h],  # 左眼
+                               [keypoints[2].x * w, keypoints[2].y * h],  # 鼻尖
+                               [keypoints[3].x * w, keypoints[3].y * h],  # 嘴中心
+                               [keypoints[4].x * w, keypoints[4].y * h],  # 右耳
+                               [keypoints[5].x * w, keypoints[5].y * h]  # 左耳
+                               ], dtype=numpy.float32)
 
-        dst_pts = np.array([[38.2946, 51.6963], [73.5318, 51.5014]], dtype=np.float32)
+        dst_pts = numpy.array([[38.2946, 51.6963],  # 左眼
+                               [73.5318, 51.5014],  # 右眼
+                               [56.0252, 71.7366],  # 鼻尖
+                               [56.1396, 92.2048]  # 嘴中心
+                               ], dtype=numpy.float32)
 
-        # 使用相似变换计算矩阵
-        M, _ = cv2.estimateAffinePartial2D(src_pts, dst_pts)
+        M, _ = cv2.estimateAffinePartial2D(src_pts[:4], dst_pts)
+
         if M is None: return None
 
+        # 执行变换
         face_aligned = cv2.warpAffine(img, M, (112, 112), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         return face_aligned
 
 
 # 目录遍历
-def process_directory(source_dir, target_dir, aligner):
+def process_directory(source_dir, target_dir, _aligner):
     source_path = Path(source_dir)
     target_path = Path(target_dir)
     extensions = {'.jpg', '.jpeg', '.png', '.bmp', '.tiff', '.tif'}
@@ -71,13 +81,13 @@ def process_directory(source_dir, target_dir, aligner):
             target_file.parent.mkdir(parents=True, exist_ok=True)
 
             # 处理图像
-            result = aligner.process(str(item))
+            result = _aligner.process(str(item))
 
             if result is not None:
                 cv2.imwrite(str(target_file), result)
-                print(f"✅ Saved: {target_file}")
+                print(f"✅ 已保存: {target_file}")
             else:
-                print(f"❌ Skipped: {item}")
+                print(f"❌ 已跳过: {item}")
 
 
 if __name__ == "__main__":
