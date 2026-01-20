@@ -18,6 +18,7 @@ from pathlib import Path
 import cv2
 import mediapipe
 import numpy
+from tqdm import tqdm
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
@@ -74,8 +75,18 @@ def process_directory(source_dir, target_dir, _aligner):
     target_path = Path(target_dir)
     extensions = {'.jpg', '.jpeg', '.png', '.bmp', '.tiff', '.tif'}
 
-    for item in source_path.rglob('*'):
-        if item.is_file() and item.suffix.lower() in extensions:
+    all_files = [
+        item for item in source_path.rglob('*')
+        if item.is_file() and item.suffix.lower() in extensions
+    ]
+
+    total_files = len(all_files)
+    if total_files == 0:
+        print("未发现有效图片文件。")
+        return
+
+    with tqdm(total=total_files, desc="Processing Faces", unit="img") as pbar:
+        for item in all_files:
             rel_path = item.relative_to(source_path)
             target_file = target_path / rel_path
             target_file.parent.mkdir(parents=True, exist_ok=True)
@@ -85,9 +96,11 @@ def process_directory(source_dir, target_dir, _aligner):
 
             if result is not None:
                 cv2.imwrite(str(target_file), result)
-                print(f"✅ 已保存: {target_file}")
+                pbar.set_postfix({"last_file": item.name}, refresh=True)
             else:
-                print(f"❌ 已跳过: {item}")
+                pass
+
+            pbar.update(1)
 
 
 if __name__ == "__main__":
