@@ -104,7 +104,7 @@ def process_directory(source_dir, target_dir, _aligner):
 
 
 if __name__ == "__main__":
-    MODEL_PATH = "./model/litert/blaze_face_short_range.tflite"
+    MODEL_PATH = "./model/blaze_face_short_range.tflite"
 
     if not os.path.exists(MODEL_PATH):
         print(f"错误: 找不到模型文件 {MODEL_PATH}")
